@@ -50,33 +50,38 @@
           <!-- Gap Mode Global Parameters -->
           <div id="gapParams" class="grid-4">
             <div class="field">
-              <label for="gapSec" data-i18n="lbl_gap">目标键间间隔</label>
+              <label for="gapSec" data-i18n="lbl_gap">段间键距</label>
               <div class="input-unit">
                 <input id="gapSec" class="input mono" type="number" step="0.5" min="0" max="20" value="5.0" />
                 <span>s</span>
               </div>
+              <span class="field-hint" data-i18n="hint_gap">上首尾键 → 下首首键间隔</span>
             </div>
             <div class="field">
-              <label for="maxIntroSec" data-i18n="lbl_max_intro">超长前奏阈值</label>
+              <label for="maxIntroSec" data-i18n="lbl_max_intro">前奏超过即裁</label>
               <div class="input-unit">
                 <input id="maxIntroSec" class="input mono" type="number" step="0.5" min="0" max="30" value="3.0" />
                 <span>s</span>
               </div>
+              <span class="field-hint" data-i18n="hint_max_intro">仅下首前奏超此值才裁切</span>
             </div>
             <div class="field">
-              <label for="keepIntroSec" data-i18n="lbl_keep_intro">裁切留白前奏</label>
+              <label for="keepIntroSec" data-i18n="lbl_keep_intro">裁后保留前奏</label>
               <div class="input-unit">
                 <input id="keepIntroSec" class="input mono" type="number" step="0.5" min="0" max="10" value="2.0" />
                 <span>s</span>
               </div>
+              <span class="field-hint" data-i18n="hint_keep_intro">触发裁切时留首键前几秒+淡入</span>
             </div>
             <div class="field">
-              <label for="keepOutroSec" data-i18n="lbl_keep_outro">尾键保留空尾</label>
+              <label for="keepOutroSec" data-i18n="lbl_keep_outro">尾键后留余音</label>
               <div class="input-unit">
                 <input id="keepOutroSec" class="input mono" type="number" step="0.5" min="0" max="10" value="2.0" />
                 <span>s</span>
               </div>
+              <span class="field-hint" data-i18n="hint_keep_outro">上首尾键后最多留几秒+淡出</span>
             </div>
+            <div class="gap-note" data-i18n="gap_note">以上仅作用于曲目衔接处（第 1 首开头、末首结尾原样保留）；未超过阈值未触发裁切时保持自然起止，不强行加淡入/淡出。</div>
           </div>
 
           <div id="manualHint" class="hidden" style="font-size:12px;color:var(--text-muted);">
