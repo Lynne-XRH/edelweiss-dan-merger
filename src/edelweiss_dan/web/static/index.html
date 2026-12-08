@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edelweiss 4K Dan Merger · 雪绒花店 4K 段位自动合谱工具</title>
+  <link rel="icon" type="image/svg+xml" href="static/favicon.svg" />
+  <link rel="stylesheet" href="static/style.css" />
+</head>
+<body>
+  <!-- Sticky Glass Navigation -->
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <div class="brand">
+        <img src="static/favicon.svg" alt="Edelweiss" />
+        <div>
+          <div class="brand-title">
+            <span class="brand-cn">Edelweiss 4K Dan Merger</span>
+            <span class="pill" data-i18n="badge_engine">0ms 采样级同步</span>
+          </div>
+          <div class="brand-sub" data-i18n="subtitle">4K 音游段位自动合谱工具 · 兼容 osu!mania (.osz) & Malody (.mcz)</div>
+        </div>
+      </div>
+      <div class="nav-right">
+        <span id="engineStatus" class="pill mono">FFmpeg ...</span>
+        <button id="langToggle" class="lang-btn" type="button">EN / 中文</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="workspace">
+
+      <!-- Left Column: Tracks + Wind + Health Audit -->
+      <div class="col-stack">
+
+        <!-- Section 1: Track Queue & Alignment Mode -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 data-i18n="sec1_title">1. 单曲队列与休息段模式</h2>
+              <p data-i18n="sec1_desc">按顺序导入 4 首（叠 / 技 / 乱 / 切）或任意首数，支持 .osz / .mcz 混合与包内多难度倍速选择</p>
+            </div>
+            <div class="seg-switch" role="tablist">
+              <button id="btnModeGap" class="active" type="button" data-i18n="mode_gap">键间精确间隔 (推荐)</button>
+              <button id="btnModeManual" type="button" data-i18n="mode_manual">手动区间模式</button>
+            </div>
+          </div>
+
+          <!-- Gap Mode Global Parameters -->
+          <div id="gapParams" class="grid-4">
+            <div class="field">
+              <label for="gapSec" data-i18n="lbl_gap">目标键间间隔</label>
+              <div class="input-unit">
+                <input id="gapSec" class="input mono" type="number" step="0.5" min="0" max="20" value="5.0" />
+                <span>s</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="maxIntroSec" data-i18n="lbl_max_intro">超长前奏阈值</label>
+              <div class="input-unit">
+                <input id="maxIntroSec" class="input mono" type="number" step="0.5" min="0" max="30" value="3.0" />
+                <span>s</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="keepIntroSec" data-i18n="lbl_keep_intro">裁切留白前奏</label>
+              <div class="input-unit">
+                <input id="keepIntroSec" class="input mono" type="number" step="0.5" min="0" max="10" value="2.0" />
+                <span>s</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="keepOutroSec" data-i18n="lbl_keep_outro">尾键保留空尾</label>
+              <div class="input-unit">
+                <input id="keepOutroSec" class="input mono" type="number" step="0.5" min="0" max="10" value="2.0" />
+                <span>s</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="manualHint" class="hidden" style="font-size:12px;color:var(--text-muted);">
+            <span data-i18n="manual_hint">手动区间模式：可在每首单曲卡片中精确填写裁切起止点（秒）、淡入淡出及后段风声时长。</span>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Uploaded Track Cards -->
+          <div id="trackList" class="track-list"></div>
+
+          <!-- Drag & Drop Upload Box -->
+          <div id="trackDropzone" class="dropzone" tabindex="0">
+            <input id="trackFileInput" type="file" accept=".osz,.mcz,.zip" multiple class="hidden" />
+            <div class="dropzone-title" data-i18n="drop_title">+ 拖拽或点击导入 .osz / .mcz 单曲（支持一次多选）</div>
+            <div class="dropzone-sub" data-i18n="drop_sub">第 1 首开头、末首结尾及未发生中途裁切的单曲将保持完整自然起止，不强行淡入淡出</div>
+          </div>
+        </section>
+
+        <!-- Section 2: Reform Wind Transition -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 data-i18n="sec2_title">2. Reform 段间风声过渡</h2>
+              <p data-i18n="sec2_desc">内置 MIT 洁净默认风声，也可上传自定义风声；自动交叉淡化延展/裁剪并轻度叠加防爆音</p>
+            </div>
+            <label class="check-row">
+              <input id="windEnabled" type="checkbox" checked />
+              <span data-i18n="wind_enable">启用段间风声</span>
+            </label>
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <span class="lbl" data-i18n="lbl_wind_src">风声素材</span>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button id="btnUploadWind" type="button" class="btn btn-sm" style="flex:1;" data-i18n="btn_upload_wind">上传自定义风声</button>
+                <button id="btnResetWind" type="button" class="icon-btn hidden" title="恢复内置默认风声">↺</button>
+                <input id="windFileInput" type="file" accept=".ogg,.mp3,.wav,.flac,.m4a" class="hidden" />
+              </div>
+              <span id="windFileLabel" style="font-size:11.5px;color:var(--text-muted);" data-i18n="wind_default">当前：内置 Reform 默认风声</span>
+            </div>
+
+            <div class="field">
+              <label for="windOverlap">
+                <span data-i18n="lbl_crossfade">前后叠加 Crossfade</span>
+                <span id="windOverlapVal" class="mono">0.70 s</span>
+              </label>
+              <input id="windOverlap" type="range" min="0.0" max="1.5" step="0.05" value="0.7" />
+            </div>
+
+            <div class="field">
+              <label for="windGain">
+                <span data-i18n="lbl_wind_gain">风声音量增益</span>
+                <span id="windGainVal" class="mono">-6 dB</span>
+              </label>
+              <input id="windGain" type="range" min="-20" max="3" step="1" value="-6" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 3: Pre-Export Automatic Health Check & Summary -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 data-i18n="sec3_title">3. 导出前自动体检与同步报告</h2>
+              <p data-i18n="sec3_desc">核验 0 负时间戳、0 坏 LN、0 同轨同毫秒重叠，并输出精准起止时间、等效 BPM 与 KPS/NPS</p>
+            </div>
+            <button id="btnRunPlan" type="button" class="btn btn-sm" data-i18n="btn_preview_plan">试算时间轴与体检</button>
+          </div>
+
+          <div id="auditEmpty" style="font-size:12.5px;color:var(--text-muted);padding:10px 0;" data-i18n="audit_empty">
+            导入至少 1 首 4K 谱面后，点击「试算时间轴与体检」或直接点击导出即可查看完整同步报告。
+          </div>
+
+          <div id="auditPanel" class="hidden">
+            <div id="healthBadges" class="badge-row" style="margin-bottom:12px;"></div>
+
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:5px;flex-wrap:wrap;gap:6px;">
+              <span data-i18n="lbl_timeline">全段音频与风声时间轴</span>
+              <span id="courseSummary" class="mono" style="color:var(--accent-bright);"></span>
+            </div>
+            <div id="timelineBar" class="timeline-bar mono"></div>
+
+            <div class="sparkline-wrap">
+              <div class="sparkline-head">
+                <span data-i18n="lbl_nps_curve">全段 NPS / KPS 密度分布</span>
+                <span id="kpsHeadline" class="mono"></span>
+              </div>
+              <canvas id="npsCanvas" width="600" height="54"></canvas>
+            </div>
+
+            <div class="table-wrap">
+              <table class="audit">
+                <thead>
+                  <tr>
+                    <th data-i18n="th_slot">段位曲目</th>
+                    <th data-i18n="th_span">精准起止</th>
+                    <th data-i18n="th_gap">实测键距</th>
+                    <th data-i18n="th_sv">原 BPM × SV</th>
+                    <th data-i18n="th_eff">等效 BPM</th>
+                    <th data-i18n="th_fade">淡入/淡出</th>
+                    <th data-i18n="th_kps">物量 / KPS</th>
+                  </tr>
+                </thead>
+                <tbody id="auditTableBody" class="mono"></tbody>
+              </table>
+            </div>
+
+            <div id="auditMessages"></div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right Column: Cover + Metadata + Export -->
+      <div class="col-stack">
+
+        <!-- Section 4: Cover Artwork Processing -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 data-i18n="sec4_title">4. 段位曲绘与一键调色</h2>
+              <p data-i18n="sec4_desc">未上传时自动回退取第 1 首曲绘；支持一键降饱和度（调灰）与调暗亮度</p>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button id="btnDanPreset" type="button" class="btn btn-sm" data-i18n="btn_dan_preset">一键暗灰风</button>
+              <button id="btnResetCoverTone" type="button" class="icon-btn" title="重置调色">↺</button>
+            </div>
+          </div>
+
+          <div id="coverBox" class="cover-box" title="点击上传自定义封面图">
+            <input id="coverFileInput" type="file" accept=".jpg,.jpeg,.png,.webp,.bmp" class="hidden" />
+            <img id="coverImg" class="hidden" alt="Cover Preview" />
+            <div id="coverPlaceholder" class="cover-placeholder">
+              <strong data-i18n="cover_upload_title">点击上传自定义段位封面图</strong>
+              <span data-i18n="cover_upload_sub">支持 JPG / PNG / WebP · 实时预览降饱和度与调暗效果</span>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;">
+            <span id="coverFileLabel" style="color:var(--text-muted);" data-i18n="cover_default">未上传（将自动使用第 1 首背景）</span>
+            <button id="btnClearCover" type="button" class="icon-btn danger hidden" data-i18n="btn_remove">移除</button>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="coverDesat">
+                <span data-i18n="lbl_desat">降饱和度（调灰）</span>
+                <span id="coverDesatVal" class="mono">0%</span>
+              </label>
+              <input id="coverDesat" type="range" min="0" max="100" step="1" value="0" />
+            </div>
+            <div class="field">
+              <label for="coverBright">
+                <span data-i18n="lbl_bright">画面亮度（调暗）</span>
+                <span id="coverBrightVal" class="mono">100%</span>
+              </label>
+              <input id="coverBright" type="range" min="25" max="130" step="1" value="100" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 5: Metadata, SV & Export -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 data-i18n="sec5_title">5. 谱面元数据与一键打包</h2>
+              <p data-i18n="sec5_desc">导出可直接双击导入 osu! / Malody 的标准 UTF-8 .osz 包</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field span-2">
+              <label for="metaTitle">Title</label>
+              <input id="metaTitle" class="input" type="text" value="Edelweiss 4K Dan Course" />
+            </div>
+            <div class="field">
+              <label for="metaArtist">Artist</label>
+              <input id="metaArtist" class="input" type="text" value="Various Artists" />
+            </div>
+            <div class="field">
+              <label for="metaCreator">Creator</label>
+              <input id="metaCreator" class="input" type="text" value="Edelweiss" />
+            </div>
+            <div class="field span-2">
+              <label for="metaVersion" data-i18n="lbl_version">Version（难度名，如 8th Dan / ~ EXTRA - DELTA ~）</label>
+              <input id="metaVersion" class="input" type="text" value="8th Dan (Marathon)" />
+            </div>
+            <div class="field">
+              <label for="metaOd">OD</label>
+              <input id="metaOd" class="input mono" type="number" step="0.5" min="0" max="10" value="8.0" />
+            </div>
+            <div class="field">
+              <label for="metaHp">HP</label>
+              <input id="metaHp" class="input mono" type="number" step="0.5" min="0" max="10" value="8.0" />
+            </div>
+            <div class="field">
+              <label for="baseBpm" data-i18n="lbl_base_bpm">流速基准 BPM（留空自动）</label>
+              <input id="baseBpm" class="input mono" type="number" step="0.5" min="30" max="1000" placeholder="自动取最长红线" />
+            </div>
+            <div class="field">
+              <label for="audioFormat" data-i18n="lbl_audio_fmt">输出音频格式</label>
+              <select id="audioFormat" class="input">
+                <option value="mp3" selected>MP3 192kbps (默认高兼容)</option>
+                <option value="ogg">OGG Vorbis 192kbps (0 priming)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+            <label class="check-row">
+              <input id="preserveSv" type="checkbox" checked />
+              <span data-i18n="chk_preserve_sv">保留并叠乘原谱绿线 SV（全段 BPM × SV == base_bpm）</span>
+            </label>
+            <label class="check-row">
+              <input id="includeBreaks" type="checkbox" />
+              <span data-i18n="chk_breaks">在休息段写入 osu! Break 休息标记（传统段位默认关闭）</span>
+            </label>
+          </div>
+
+          <button id="btnMergeExport" type="button" class="btn btn-primary btn-full" data-i18n="btn_merge">
+            开始合谱并打包导出 .osz
+          </button>
+
+          <div id="exportResult" class="hidden"></div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer with Edelweiss Store & GitHub Open-Source Links -->
+  <footer class="site-footer">
+    <div>
+      <span>✦ Edelweiss 4K Dan Merger</span>
+      <span style="margin:0 6px;opacity:0.4;">·</span>
+      <span data-i18n="footer_license">MIT 开源协议 · 44.1kHz PCM 采样级 0ms 合谱引擎</span>
+    </div>
+    <div class="footer-links">
+      <a href="https://edelweissstore.com" target="_blank" rel="noopener noreferrer" data-i18n="footer_store">雪绒花店 · edelweissstore.com</a>
+      <a href="https://github.com/Lynne-XRH/edelweiss-dan-merger" target="_blank" rel="noopener noreferrer" data-i18n="footer_github">GitHub 开源仓库</a>
+    </div>
+  </footer>
+
+  <script src="static/app.js"></script>
+</body>
+</html>

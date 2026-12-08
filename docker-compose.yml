@@ -1,0 +1,14 @@
+services:
+  edelweiss-dan-merger:
+    build: .
+    container_name: edelweiss-dan-merger
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      # Max upload size per .osz / .mcz archive (MB)
+      EDELWEISS_MAX_UPLOAD_MB: "250"
+      # Auto-clean temporary uploaded archives & generated .osz after idle time (seconds)
+      EDELWEISS_SESSION_TTL_SEC: "7200"
+    tmpfs:
+      - /tmp/edelweiss_dan_sessions:size=2G,mode=1777

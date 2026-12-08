@@ -1,0 +1,53 @@
+# =============================================================================
+# Edelweiss 4K Dan Merger — Nginx Reverse Proxy Example
+# =============================================================================
+# 场景 A（推荐，最简单）：绑定独立二级域名，例如 https://dan.edelweissstore.com
+# 使用方法：把此文件复制到服务器的 /etc/nginx/sites-available/dan.edelweissstore.com
+# 然后软链到 sites-enabled 并执行 `nginx -t && systemctl reload nginx`
+# （HTTPS 证书可用 `certbot --nginx -d dan.edelweissstore.com` 一键申请）
+# =============================================================================
+
+server {
+    listen 80;
+    server_name dan.edelweissstore.com;
+
+    # 允许上传较大的 .osz / .mcz 谱面压缩包（与 Docker 里的 250MB 保持一致并留余量）
+    client_max_body_size 300M;
+
+    # 合谱与 FFmpeg 编码大音频时预留充足超时时间
+    proxy_connect_timeout 60s;
+    proxy_send_timeout    300s;
+    proxy_read_timeout    300s;
+
+    location / {
+        proxy_pass http://127.0.0.1:8765;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_request_buffering off;
+    }
+}
+
+# =============================================================================
+# 场景 B（可选）：挂在主站子路径，例如 https://edelweissstore.com/dan-merger/
+# 将下面这段 location 放入 edelweissstore.com 主站的 server { ... } 块中即可。
+# 注意：本工具前端全部采用相对路径请求，天然兼容子路径挂载！
+# =============================================================================
+#
+# location = /dan-merger {
+#     return 301 /dan-merger/;
+# }
+#
+# location /dan-merger/ {
+#     client_max_body_size 300M;
+#     proxy_pass http://127.0.0.1:8765/;
+#     proxy_http_version 1.1;
+#     proxy_set_header Host              $host;
+#     proxy_set_header X-Real-IP         $remote_addr;
+#     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+#     proxy_set_header X-Forwarded-Proto $scheme;
+#     proxy_read_timeout 300s;
+#     proxy_request_buffering off;
+# }
