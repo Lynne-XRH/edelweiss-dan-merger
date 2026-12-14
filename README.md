@@ -94,12 +94,13 @@ edelweiss-dan merge \
 
 ### 让其他 AI Agent 自动学会使用（内置 Agent Skill）
 
-本仓库内置了标准跨平台 **Agent Skill**（[`skills/edelweiss-dan-merger/SKILL.md`](skills/edelweiss-dan-merger/SKILL.md)）与 [`AGENTS.md`](AGENTS.md)，兼容 **Antigravity、Claude Code、Codex、Cursor、OpenClaw** 等主流 AI Agent：
+本仓库内置了标准跨平台 **Agent Skill**（同时提供 [`skills/edelweiss-dan-merger/SKILL.md`](skills/edelweiss-dan-merger/SKILL.md) 与 [`.agents/skills/edelweiss-dan-merger/SKILL.md`](.agents/skills/edelweiss-dan-merger/SKILL.md)）及 [`AGENTS.md`](AGENTS.md)，原生兼容 **DeepSeek Harness (`dsh`)、Antigravity、Claude Code、Codex、Cursor、OpenClaw** 等主流 AI Agent：
 
 1. **直接发一句话给你的 AI Agent**（零配置学习）：
-   > 请阅读 `https://github.com/Lynne-XRH/edelweiss-dan-merger/blob/main/skills/edelweiss-dan-merger/SKILL.md`，学会后帮我把桌面这 4 首 `.osz` / `.mcz` 合成一份 5 秒间隔、192kbps MP3 的 4K 段位。
+   > 请阅读 `https://github.com/Lynne-XRH/edelweiss-dan-merger/blob/main/skills/edelweiss-dan-merger/SKILL.md`，学会后帮我把桌面这 4 首 `.osz` / `.mcz` 合成一份 5 秒间隔、自动统一响度、192kbps MP3 的 4K 段位。
 2. **安装为常驻 Skill（支持 Skills 生态的 Agent）**：
-   - 将仓库中的 `skills/edelweiss-dan-merger/` 目录复制到你对应 Agent 的全局 Skills 目录（如 `~/.gemini/config/skills/`、`~/.claude/skills/`、`~/.codex/skills/` 等），之后每次提到“合 4K 段位 / 拼 `.osz` 和 `.mcz`”时，Agent 都会自动调用 `edelweiss-dan inspect --json` 与 `edelweiss-dan merge --report-json` 帮你完成全流程并汇报体检结果。
+   - **DeepSeek Harness (`dsh`)**：克隆本仓库后即可自动识别 `.agents/skills/edelweiss-dan-merger/SKILL.md` 与根目录 `AGENTS.md`；或将 `skills/edelweiss-dan-merger/` 复制到 `~/.dsh/skills/`（或 `~/.agents/skills/`）作为全局常驻 Skill。
+   - **其他主流 Agent**：将 `skills/edelweiss-dan-merger/` 复制到对应目录（如 `~/.gemini/config/skills/`、`~/.claude/skills/`、`~/.codex/skills/` 等），之后每次提到“合 4K 段位 / 拼 `.osz` 和 `.mcz`”时，Agent 都会自动调用 `edelweiss-dan inspect --json` 与 `edelweiss-dan merge --report-json` 帮你完成全流程并汇报体检结果。
 
 ---
 
@@ -168,7 +169,7 @@ pytest -v
 
 ### For AI Agents (Built-in Agent Skill)
 
-This repository ships with a standard [`skills/edelweiss-dan-merger/SKILL.md`](skills/edelweiss-dan-merger/SKILL.md), [`AGENTS.md`](AGENTS.md), and structured JSON CLI flags (`edelweiss-dan inspect --json`, `edelweiss-dan merge --report-json`). Any AI coding/desktop agent (Antigravity, Claude Code, Codex, Cursor, etc.) can learn and execute full 4K Dan merges directly by reading `skills/edelweiss-dan-merger/SKILL.md` or installing `skills/edelweiss-dan-merger/` into its skills directory.
+This repository ships with a standard [`skills/edelweiss-dan-merger/SKILL.md`](skills/edelweiss-dan-merger/SKILL.md) (mirrored at [`.agents/skills/edelweiss-dan-merger/SKILL.md`](.agents/skills/edelweiss-dan-merger/SKILL.md) for auto-discovery), [`AGENTS.md`](AGENTS.md), and structured JSON CLI flags (`edelweiss-dan inspect --json`, `edelweiss-dan merge --report-json`). Any AI coding/desktop agent (**DeepSeek Harness (`dsh`)**, Antigravity, Claude Code, Codex, Cursor, OpenClaw, etc.) can learn and execute full 4K Dan merges directly by reading `SKILL.md` or installing `skills/edelweiss-dan-merger/` into its skills directory (`~/.dsh/skills/`, `~/.agents/skills/`, `~/.gemini/config/skills/`, `~/.claude/skills/`, `~/.codex/skills/`).
 
 ### Project Structure
 

@@ -74,7 +74,9 @@ edelweiss-dan merge \
 ```
 
 Key optional flags:
-- `--format mp3` (default, 192kbps) or `--format ogg` (192kbps, strict 0 priming delay across all clients)
+- `--format mp3` (default, LAME `-q:a 0`) or `--format ogg` (Vorbis VBR, strict 0 priming delay across all clients)
+- `--bitrate 192` (default; supports `192`, `256`, `320` kbps unified output encoding)
+- `--target-lufs -12.0` (BS.1770-4 per-track linear loudness normalization, enabled by default; pass `--no-normalize` to disable)
 - `--wind path/to/wind.ogg` (custom Reform wind; omit to use built-in MIT Reform ambient wind) or `--no-wind`
 - `--wind-overlap 0.7` (seconds of crossfade overlap, typically `0.6`–`0.8`)
 - `--base-bpm 190` (optional manual override; omit to auto-pick the longest-duration redline BPM)
