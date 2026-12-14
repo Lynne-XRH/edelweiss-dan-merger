@@ -142,6 +142,8 @@ class MergePayload(BaseModel):
     hp: float = Field(8.0, ge=0.0, le=10.0)
     audio_format: Literal["mp3", "ogg"] = "mp3"
     audio_bitrate_kbps: int = Field(192, ge=96, le=320)
+    normalize_loudness: bool = True
+    target_lufs: float = Field(-12.0, ge=-24.0, le=-6.0)
     include_breaks: bool = False
     allow_errors: bool = False
 
@@ -209,6 +211,8 @@ def _build_merge_config(sdir: Path, payload: MergePayload) -> MergeConfig:
         hp=payload.hp,
         audio_format=payload.audio_format,
         audio_bitrate_kbps=payload.audio_bitrate_kbps,
+        normalize_loudness=payload.normalize_loudness,
+        target_lufs=payload.target_lufs,
         include_breaks=payload.include_breaks,
     )
 

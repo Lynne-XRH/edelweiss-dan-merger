@@ -184,6 +184,7 @@
                     <th data-i18n="th_sv">原 BPM × SV</th>
                     <th data-i18n="th_eff">等效 BPM</th>
                     <th data-i18n="th_fade">淡入/淡出</th>
+                    <th data-i18n="th_lufs">响度对齐</th>
                     <th data-i18n="th_kps">物量 / KPS</th>
                   </tr>
                 </thead>
@@ -284,10 +285,26 @@
               <input id="baseBpm" class="input mono" type="number" step="0.5" min="30" max="1000" placeholder="自动取最长红线" />
             </div>
             <div class="field">
-              <label for="audioFormat" data-i18n="lbl_audio_fmt">输出音频格式</label>
+              <label for="audioFormat" data-i18n="lbl_audio_fmt">统一输出格式</label>
               <select id="audioFormat" class="input">
-                <option value="mp3" selected>MP3 192kbps (默认高兼容)</option>
-                <option value="ogg">OGG Vorbis 192kbps (0 priming)</option>
+                <option value="mp3" selected>MP3 (LAME q0 高兼容)</option>
+                <option value="ogg">OGG Vorbis (VBR 零 priming)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="audioBitrate" data-i18n="lbl_audio_bitrate">统一输出码率</label>
+              <select id="audioBitrate" class="input mono">
+                <option value="192" selected>192 kbps (均衡推荐)</option>
+                <option value="256">256 kbps (高保真细节)</option>
+                <option value="320">320 kbps (最高音质)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="targetLufs" data-i18n="lbl_target_lufs">目标统一响度</label>
+              <select id="targetLufs" class="input mono">
+                <option value="-14">-14 LUFS (柔和标准)</option>
+                <option value="-12" selected>-12 LUFS (音游推荐)</option>
+                <option value="-10">-10 LUFS (偏响段位)</option>
               </select>
             </div>
           </div>
@@ -295,6 +312,10 @@
           <div class="divider"></div>
 
           <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+            <label class="check-row">
+              <input id="normalizeLoudness" type="checkbox" checked />
+              <span data-i18n="chk_normalize">自动统一各曲响度（BS.1770 LUFS 线性增益，保留动态细节免去 AU 手调）</span>
+            </label>
             <label class="check-row">
               <input id="preserveSv" type="checkbox" checked />
               <span data-i18n="chk_preserve_sv">保留并叠乘原谱绿线 SV（全段 BPM × SV == base_bpm）</span>

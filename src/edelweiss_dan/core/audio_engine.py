@@ -211,7 +211,7 @@ def prepare_wind_segment(wind_f32: np.ndarray, target_samples: int) -> np.ndarra
 
 
 def _soft_limit(mix: np.ndarray, threshold: float = 0.98) -> np.ndarray:
-    """Gentle transparent soft-clipping knee only if overlapping peaks exceed 0.98."""
+    """Gentle transparent soft-clipping knee only if overlapping peaks exceed threshold."""
     peak = float(np.max(np.abs(mix))) if len(mix) > 0 else 0.0
     if peak <= threshold:
         return mix
@@ -224,12 +224,119 @@ def _soft_limit(mix: np.ndarray, threshold: float = 0.98) -> np.ndarray:
     return mix
 
 
+_K_WEIGHT_IR_44K: np.ndarray | None = None
+
+
+def _get_k_weight_ir_44k(n_taps: int = 1024) -> np.ndarray:
+    """Cached 1024-tap impulse response of ITU-R BS.1770-4 K-weighting at 44100 Hz."""
+    global _K_WEIGHT_IR_44K
+    if _K_WEIGHT_IR_44K is not None:
+        return _K_WEIGHT_IR_44K
+
+    # Stage 1: pre-filter high-shelf (+4 dB above ~1.5 kHz) at 44100 Hz
+    b1 = (1.5308412300503478, -2.6509799951547297, 1.1690790799215869)
+    a1 = (1.0, -1.6636551132560204, 0.7125954280732254)
+    # Stage 2: RLB high-pass (~38 Hz) at 44100 Hz
+    b2 = (1.0, -2.0, 1.0)
+    a2 = (1.0, -1.9891696736297957, 0.9891990357870394)
+
+    def _run_biquad(x: np.ndarray, b: tuple[float, float, float], a: tuple[float, float, float]) -> np.ndarray:
+        y = np.zeros_like(x)
+        x1 = x2 = y1 = y2 = 0.0
+        b0, b1_, b2_ = b
+        a1_, a2_ = a[1], a[2]
+        for idx in range(len(x)):
+            xi = float(x[idx])
+            yi = b0 * xi + b1_ * x1 + b2_ * x2 - a1_ * y1 - a2_ * y2
+            y[idx] = yi
+            x2, x1 = x1, xi
+            y2, y1 = y1, yi
+        return y
+
+    imp = np.zeros(n_taps, dtype=np.float64)
+    imp[0] = 1.0
+    ir = _run_biquad(_run_biquad(imp, b1, a1), b2, a2).astype(np.float32)
+    _K_WEIGHT_IR_44K = ir
+    return ir
+
+
+def _fft_convolve_1d(x: np.ndarray, h: np.ndarray) -> np.ndarray:
+    """Fast low-memory overlap-add 1D convolution returning len(x) float32 samples."""
+    n = len(x)
+    m = len(h)
+    if n == 0:
+        return np.empty(0, dtype=np.float32)
+    n_fft = 65536
+    step = n_fft - m + 1
+    h_fft = np.fft.rfft(h, n_fft)
+    out = np.zeros(n, dtype=np.float32)
+    for pos in range(0, n, step):
+        seg = x[pos : pos + step]
+        conv = np.fft.irfft(np.fft.rfft(seg, n_fft) * h_fft, n_fft)
+        take = min(n - pos, len(seg) + m - 1)
+        out[pos : pos + take] += conv[:take].astype(np.float32)
+    return out
+
+
+def measure_integrated_lufs(audio_f32: np.ndarray) -> float | None:
+    """Measure ITU-R BS.1770-4 / EBU R128 gated integrated loudness (LUFS) for stereo 44.1kHz float32."""
+    n = len(audio_f32)
+    if n < int(0.4 * SAMPLE_RATE):
+        if n == 0:
+            return None
+        energy = float(np.mean(audio_f32[:, 0].astype(np.float64) ** 2 + audio_f32[:, 1].astype(np.float64) ** 2))
+        if energy <= 1e-12:
+            return None
+        return float(-0.691 + 10.0 * np.log10(energy))
+
+    ir = _get_k_weight_ir_44k()
+    y_l = _fft_convolve_1d(audio_f32[:, 0], ir)
+    y_r = _fft_convolve_1d(audio_f32[:, 1], ir)
+    ms = y_l.astype(np.float64) ** 2 + y_r.astype(np.float64) ** 2
+
+    blk = int(0.4 * SAMPLE_RATE)  # 400 ms gating block
+    hop = int(0.1 * SAMPLE_RATE)  # 100 ms step (75% overlap)
+    cs = np.concatenate([[0.0], np.cumsum(ms, dtype=np.float64)])
+    starts = np.arange(0, n - blk + 1, hop)
+    z = (cs[starts + blk] - cs[starts]) / float(blk)
+    l_blk = -0.691 + 10.0 * np.log10(np.maximum(z, 1e-12))
+
+    # Stage 1: absolute gate (-70 LUFS)
+    g1_mask = l_blk > -70.0
+    if not np.any(g1_mask):
+        return None
+    g1_z = z[g1_mask]
+    gamma_r = -0.691 + 10.0 * np.log10(max(float(np.mean(g1_z)), 1e-12)) - 10.0
+
+    # Stage 2: relative gate (Gamma_r = ungated - 10 LU)
+    g2_mask = (-0.691 + 10.0 * np.log10(np.maximum(g1_z, 1e-12))) > gamma_r
+    g2_z = g1_z[g2_mask] if np.any(g2_mask) else g1_z
+    mean_z = float(np.mean(g2_z))
+    if mean_z <= 1e-12:
+        return None
+    return float(-0.691 + 10.0 * np.log10(mean_z))
+
+
+def compute_loudness_gain_db(
+    audio_f32: np.ndarray,
+    target_lufs: float = -12.0,
+    max_gain_db: float = 18.0,
+) -> tuple[float | None, float]:
+    """Compute constant linear gain (dB) to match target_lufs without dynamic compression."""
+    measured = measure_integrated_lufs(audio_f32)
+    if measured is None:
+        return None, 0.0
+    gain_db = float(np.clip(target_lufs - measured, -max_gain_db, max_gain_db))
+    return measured, gain_db
+
+
 def render_merged_pcm(
     track_pcms: list[np.ndarray],
     plans: list[TrackPlan],
     config: MergeConfig,
     wind_pcm: np.ndarray | None = None,
     track_audio_offsets_ms: list[int] | None = None,
+    out_loudness_stats: list[tuple[float | None, float]] | None = None,
 ) -> np.ndarray:
     """Sample-exact mixing of all tracks and Reform wind transitions into int16 stereo PCM."""
     if not plans:
@@ -261,6 +368,16 @@ def render_merged_pcm(
             avail_n = avail_e - cut_s
             if avail_n > 0:
                 seg[:avail_n] = pcm_i16[cut_s:avail_e].astype(np.float32) / 32768.0
+
+        # Per-track BS.1770-4 LUFS linear gain normalization (before fades so fades do not skew LUFS)
+        if config.normalize_loudness:
+            measured_lufs, gain_db = compute_loudness_gain_db(seg, target_lufs=config.target_lufs)
+            if abs(gain_db) > 0.01:
+                seg *= float(10.0 ** (gain_db / 20.0))
+            if out_loudness_stats is not None:
+                out_loudness_stats.append((measured_lufs, gain_db))
+        elif out_loudness_stats is not None:
+            out_loudness_stats.append((None, 0.0))
 
         # Apply smooth raised-cosine fade-in / fade-out ONLY when flagged by timeline plan
         if plan.apply_fade_in and plan.fade_in_ms > 0:
@@ -345,9 +462,12 @@ def encode_pcm_single_pass(
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     if audio_format == "mp3":
-        codec_args = ["-c:a", "libmp3lame", "-b:a", f"{bitrate_kbps}k"]
+        # -q:a 0 uses LAME's highest-precision psychoacoustic algorithm to preserve detail
+        codec_args = ["-c:a", "libmp3lame", "-b:a", f"{bitrate_kbps}k", "-q:a", "0"]
     elif audio_format == "ogg":
-        codec_args = ["-c:a", "libvorbis", "-b:a", f"{bitrate_kbps}k"]
+        # Vorbis VBR preserves far more high-frequency detail than CBR at the same average bitrate
+        vbr_q = 9 if bitrate_kbps >= 300 else (8 if bitrate_kbps >= 240 else (6 if bitrate_kbps >= 180 else 5))
+        codec_args = ["-c:a", "libvorbis", "-q:a", str(vbr_q)]
     else:
         raise ValueError(f"Unsupported output audio format: {audio_format}")
 

@@ -144,13 +144,18 @@ def merge_dan_course(
                 report.warnings.append(f"Wind audio file not found ({wind_src}); continuing without wind.")
 
         # 6. Mix all tracks + wind in sample-exact PCM & encode in ONE single FFmpeg pass
+        loudness_stats: list[tuple[float | None, float]] = []
         merged_pcm = render_merged_pcm(
             track_pcms=track_pcms,
             plans=plans,
             config=config,
             wind_pcm=wind_pcm,
             track_audio_offsets_ms=[t.audio_offset_ms for t in config.tracks],
+            out_loudness_stats=loudness_stats,
         )
+        for tr, (meas_lufs, gain_db) in zip(report.tracks, loudness_stats):
+            tr.measured_lufs = meas_lufs
+            tr.applied_gain_db = gain_db if config.normalize_loudness else None
 
         audio_ext = "mp3" if config.audio_format == "mp3" else "ogg"
         audio_filename = f"audio.{audio_ext}"

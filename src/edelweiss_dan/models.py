@@ -250,9 +250,11 @@ class MergeConfig:
     tags: str = "4k dan marathon edelweiss"
     od: float = 8.0
     hp: float = 8.0
-    # Output audio encoding
+    # Output audio encoding & loudness normalization
     audio_format: AudioFormat = "mp3"
     audio_bitrate_kbps: int = 192
+    normalize_loudness: bool = True
+    target_lufs: float = -12.0
     include_breaks: bool = False
 
 
@@ -317,6 +319,8 @@ class TrackReport:
     ln_count: int
     avg_kps: float
     peak_kps: float
+    measured_lufs: float | None = None
+    applied_gain_db: float | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -344,6 +348,8 @@ class TrackReport:
             "ln_count": self.ln_count,
             "avg_kps": round(self.avg_kps, 2),
             "peak_kps": round(self.peak_kps, 2),
+            "measured_lufs": round(self.measured_lufs, 2) if self.measured_lufs is not None else None,
+            "applied_gain_db": round(self.applied_gain_db, 2) if self.applied_gain_db is not None else None,
         }
 
 

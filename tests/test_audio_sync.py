@@ -195,3 +195,67 @@ def test_end_to_end_4k_dan_0ms_sync_and_fades(tmp_path: Path, audio_format: str)
 
     # Verify sub-millisecond alignment (< 1.0 ms) across ALL 12 notes from all 4 tracks (zero cumulative drift!)
     assert max_abs_err < 1.0, f"Audio-chart sync drift exceeded 1.0ms ({audio_format}): errors={errors_ms}"
+
+
+def test_lufs_loudness_normalization_matches_target() -> None:
+    """Verify per-track BS.1770-4 LUFS linear gain equalizes loud (-6 LUFS) and quiet (-18 LUFS) tracks."""
+    from edelweiss_dan.core.audio_engine import (
+        SAMPLE_RATE,
+        measure_integrated_lufs,
+        render_merged_pcm,
+    )
+    from edelweiss_dan.models import TrackPlan
+
+    sr = SAMPLE_RATE
+    t = np.arange(sr * 3, dtype=np.float32) / sr
+    # Track 1: 1 kHz stereo sine at 0.5 peak (~ -6.0 LUFS)
+    loud_f32 = np.stack([np.sin(2 * np.pi * 1000 * t), np.sin(2 * np.pi * 1000 * t)], axis=1) * 0.5
+    # Track 2: 1 kHz stereo sine at 0.125 peak (~ -18.0 LUFS, 12 dB quieter)
+    quiet_f32 = loud_f32 * 0.25
+
+    pcm_loud = np.round(loud_f32 * 32767.0).astype(np.int16)
+    pcm_quiet = np.round(quiet_f32 * 32767.0).astype(np.int16)
+
+    def _plan(idx: int, dest_s: int, dest_e: int) -> TrackPlan:
+        return TrackPlan(
+            index=idx,
+            label=f"0{idx + 1}",
+            title=f"T{idx + 1}",
+            artist="A",
+            version="V",
+            source_format="osu",
+            audio_duration_ms=3000,
+            first_note_orig_ms=500,
+            last_note_orig_ms=2500,
+            cut_start_ms=0,
+            cut_end_ms=3000,
+            dest_start_ms=dest_s,
+            dest_end_ms=dest_e,
+            shift_ms=dest_s,
+            apply_fade_in=False,
+            fade_in_ms=0,
+            apply_fade_out=False,
+            fade_out_ms=0,
+            first_note_global_ms=dest_s + 500,
+            last_note_global_ms=dest_s + 2500,
+            measured_gap_from_prev_ms=None if idx == 0 else 1000,
+        )
+
+    plans = [_plan(0, 0, 3000), _plan(1, 4000, 7000)]
+    cfg = MergeConfig(tracks=[], wind_enabled=False, normalize_loudness=True, target_lufs=-12.0)
+    stats: list[tuple[float | None, float]] = []
+    out_i16 = render_merged_pcm([pcm_loud, pcm_quiet], plans, cfg, out_loudness_stats=stats)
+
+    assert len(stats) == 2
+    assert stats[0][0] is not None and abs(stats[0][0] - (-6.0)) < 0.2
+    assert stats[1][0] is not None and abs(stats[1][0] - (-18.0)) < 0.2
+    assert stats[0][1] < -5.5  # Attenuated ~ -6 dB
+    assert stats[1][1] > +5.5  # Boosted ~ +6 dB
+
+    out_f32 = out_i16.astype(np.float32) / 32768.0
+    seg1_lufs = measure_integrated_lufs(out_f32[: 3 * sr])
+    seg2_lufs = measure_integrated_lufs(out_f32[4 * sr : 7 * sr])
+    assert seg1_lufs is not None and abs(seg1_lufs - (-12.0)) < 0.2
+    assert seg2_lufs is not None and abs(seg2_lufs - (-12.0)) < 0.2
+    assert abs(seg1_lufs - seg2_lufs) < 0.1
+

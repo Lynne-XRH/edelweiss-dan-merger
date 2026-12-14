@@ -160,6 +160,8 @@ def _cmd_merge(args: argparse.Namespace) -> int:
             hp=float(cfg_data.get("hp", 8.0)),
             audio_format=cfg_data.get("audio_format", "mp3"),
             audio_bitrate_kbps=int(cfg_data.get("audio_bitrate_kbps", 192)),
+            normalize_loudness=bool(cfg_data.get("normalize_loudness", True)),
+            target_lufs=float(cfg_data.get("target_lufs", -12.0)),
             include_breaks=bool(cfg_data.get("include_breaks", False)),
         )
     else:
@@ -193,6 +195,8 @@ def _cmd_merge(args: argparse.Namespace) -> int:
             hp=args.hp,
             audio_format=args.format,
             audio_bitrate_kbps=args.bitrate,
+            normalize_loudness=not args.no_normalize,
+            target_lufs=args.target_lufs,
             include_breaks=args.breaks,
         )
 
@@ -278,7 +282,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_m.add_argument("--od", type=float, default=8.0, help="Overall Difficulty (default: 8.0)")
     p_m.add_argument("--hp", type=float, default=8.0, help="HP Drain Rate (default: 8.0)")
     p_m.add_argument("--format", choices=["mp3", "ogg"], default="mp3", help="Output audio codec (default: mp3)")
-    p_m.add_argument("--bitrate", type=int, default=192, help="Output audio bitrate in kbps (default: 192)")
+    p_m.add_argument("--bitrate", type=int, default=192, help="Output audio bitrate in kbps (192/256/320, default: 192)")
+    p_m.add_argument("--no-normalize", action="store_true", help="Disable per-track BS.1770 LUFS loudness normalization")
+    p_m.add_argument("--target-lufs", type=float, default=-12.0, help="Target integrated loudness in LUFS (default: -12.0)")
     p_m.add_argument("--breaks", action="store_true", help="Write osu! [Events] break markers in rest gaps")
     p_m.add_argument("--dry-run", action="store_true", help="Run timeline planning & health check without encoding")
     p_m.add_argument("--allow-errors", action="store_true", help="Export even if pre-export health check finds errors")

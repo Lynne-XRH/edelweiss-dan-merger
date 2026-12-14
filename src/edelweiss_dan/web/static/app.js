@@ -46,6 +46,7 @@
       th_sv: '原 BPM × SV',
       th_eff: '等效 BPM',
       th_fade: '淡入/淡出',
+      th_lufs: '响度对齐',
       th_kps: '物量 / KPS',
       sec4_title: '4. 段位曲绘与一键调色',
       sec4_desc: '未上传时自动回退取第 1 首曲绘；支持一键降饱和度（调灰）与调暗亮度',
@@ -60,7 +61,10 @@
       sec5_desc: '导出可直接双击导入 osu! / Malody 的标准 UTF-8 .osz 包',
       lbl_version: 'Version（难度名，如 8th Dan / ~ EXTRA - DELTA ~）',
       lbl_base_bpm: '流速基准 BPM（留空自动）',
-      lbl_audio_fmt: '输出音频格式',
+      lbl_audio_fmt: '统一输出格式',
+      lbl_audio_bitrate: '统一输出码率',
+      lbl_target_lufs: '目标统一响度',
+      chk_normalize: '自动统一各曲响度（BS.1770 LUFS 线性增益，保留动态细节免去 AU 手调）',
       chk_preserve_sv: '保留并叠乘原谱绿线 SV（全段 BPM × SV == base_bpm）',
       chk_breaks: '在休息段写入 osu! Break 休息标记（传统段位默认关闭）',
       btn_merge: '开始合谱并打包导出 .osz',
@@ -107,6 +111,7 @@
       th_sv: 'BPM x SV',
       th_eff: 'Eff. BPM',
       th_fade: 'Fade In/Out',
+      th_lufs: 'Loudness',
       th_kps: 'Notes / KPS',
       sec4_title: '4. Cover Artwork & Tone',
       sec4_desc: 'Falls back to Track 1 BG if omitted; supports 1-click desaturate & dim',
@@ -121,7 +126,10 @@
       sec5_desc: 'Packages standard UTF-8 osu! v14 .osz ready for osu! & Malody',
       lbl_version: 'Version (e.g. 8th Dan / ~ EXTRA - DELTA ~)',
       lbl_base_bpm: 'Base BPM (Blank = Auto)',
-      lbl_audio_fmt: 'Audio Output Format',
+      lbl_audio_fmt: 'Unified Output Format',
+      lbl_audio_bitrate: 'Unified Output Bitrate',
+      lbl_target_lufs: 'Target Loudness',
+      chk_normalize: 'Auto-normalize track loudness (BS.1770 LUFS linear gain, zero dynamic squashing)',
       chk_preserve_sv: 'Multiply & preserve original greenline SVs (BPM * SV == base_bpm)',
       chk_breaks: 'Insert osu! Break periods during rest gaps (off by default)',
       btn_merge: 'Merge & Export .osz',
@@ -408,7 +416,9 @@
       od: Number($('metaOd').value),
       hp: Number($('metaHp').value),
       audio_format: $('audioFormat').value,
-      audio_bitrate_kbps: 192,
+      audio_bitrate_kbps: Number($('audioBitrate').value) || 192,
+      normalize_loudness: $('normalizeLoudness').checked,
+      target_lufs: Number($('targetLufs').value) || -12.0,
       include_breaks: $('includeBreaks').checked,
     };
   }
@@ -457,6 +467,9 @@
         ? '—'
         : `${(t.measured_gap_ms / 1000).toFixed(3)}s ${t.gap_error_ms != null ? `(${t.gap_error_ms >= 0 ? '+' : ''}${t.gap_error_ms}ms)` : ''}`;
       const fadeCell = `${t.apply_fade_in ? '淡入' : '自然'} / ${t.apply_fade_out ? '淡出' : '自然'}`;
+      const lufsCell = t.measured_lufs != null
+        ? `${t.measured_lufs.toFixed(1)} (${t.applied_gain_db >= 0 ? '+' : ''}${(t.applied_gain_db || 0).toFixed(1)}dB)`
+        : '—';
       return `<tr>
         <td style="font-family:var(--font-sans);font-weight:600;">${escapeHtml(t.label)}</td>
         <td style="color:var(--text-muted);">${fmtMs(t.audio_start_ms)}–${fmtMs(t.audio_end_ms)}</td>
@@ -464,6 +477,7 @@
         <td>${t.primary_bpm.toFixed(1)} × ${t.compensation_sv.toFixed(4)}</td>
         <td>${t.effective_bpm.toFixed(2)}</td>
         <td style="font-family:var(--font-sans);color:var(--text-muted);">${fadeCell}</td>
+        <td style="color:var(--text-muted);">${lufsCell}</td>
         <td>${t.note_count} / ${t.avg_kps.toFixed(1)}</td>
       </tr>`;
     }).join('');
